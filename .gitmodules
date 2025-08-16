@@ -1,0 +1,6 @@
+[submodule "submodules/scikit-digital-health"]
+	path = submodules/scikit-digital-health
+	url = git@github.com:vitascope-innovation/scikit-digital-health.git
+[submodule "submodules/asleep"]
+	path = submodules/asleep
+	url = git@github.com:vitascope-innovation/asleep.git
