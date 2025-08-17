@@ -41,7 +41,7 @@ def zero_crossing(signal_series: pd.Series, threshold: float = 0) -> int:
     
     return crossings, num_crossings
 
-def garmin_zcm(signal_series: pd.Series, threshold: float) -> np.ndarray:
+def garmin_zcm(signal_series: pd.Series, threshold: float = 0) -> np.ndarray:
     """
     Compute Garmin's implementation of Zero Crossing Mode (ZCM).
     
@@ -166,7 +166,7 @@ def time_above_threshold(signal_series: pd.Series, time_series: pd.Series = None
         return total_time
 
 
-def proportional_integration_mode(signal_series: pd.Series, time_series: pd.Series = None, sampling_rate: float = 1.0) -> float:
+def proportional_integration_mode(signal_series: pd.Series, time_series: pd.Series = None, sampling_rate: float = None) -> float:
     """
     Calculate the area under the signal time curve (Proportional Integration Mode).
     
@@ -207,3 +207,45 @@ def proportional_integration_mode(signal_series: pd.Series, time_series: pd.Seri
     total_area = sum(areas)
 
     return total_area
+
+def calculate_activity_counts(data_df: pd.DataFrame, sampling_rate: float, threshold: float = 0) -> pd.DataFrame:
+    """
+    Calculates zcm_garmin_counts, time_above_threshold, and pim for the given DataFrame.
+    Assumed the signal is in accel column, and has to be grouped by time_window column
+    Returns a DataFrame with the calculated activity counts.
+
+    Parameters
+    ----------
+    data_df : pd.DataFrame
+        DataFrame containing the activity data.
+    sampling_rate : float
+        The sampling rate of the data.
+    threshold : float, optional
+        The threshold value for activity detection.
+
+    Returns
+    -------
+    pd.DataFrame
+        DataFrame with the calculated activity counts.
+    """
+    data_df = data_df.copy()
+    zcm_garmin_counts_df = pd.DataFrame({'zcm_garmin_counts': data_df.groupby('time_window').apply(
+        lambda x: garmin_zcm(x['accel'], threshold=threshold)[1])}).reset_index()
+    tat_df = pd.DataFrame({'time_above_threshold': data_df.groupby('time_window').apply(
+        lambda x: time_above_threshold(x['accel'], threshold=threshold, sampling_rate=sampling_rate))}).reset_index()
+    pim_df = pd.DataFrame({'pim': data_df.groupby('time_window').apply(
+        lambda x: proportional_integration_mode(x['accel'], sampling_rate=sampling_rate))}).reset_index()
+    data_df = data_df.merge(
+        zcm_garmin_counts_df,
+        on='time_window',
+        how='left'
+    ).merge(
+        tat_df,
+        on='time_window',
+        how='left'
+    ).merge(
+        pim_df,
+        on='time_window',
+        how='left'
+    )
+    return data_df

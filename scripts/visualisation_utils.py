@@ -17,7 +17,7 @@ def prepare_time_array(time_arr):
     return time_arr
 
 
-def plot_sleep_staging_vs_time(time_arr, sleep_stage_arr, ax=None, sleep_stage_map=None):
+def plot_sleep_staging_vs_time(time_arr, sleep_stage_arr, fig=None, ax=None, sleep_stage_map=None):
     """
     Plot sleep staging vs time using the provided DataFrame.
 
@@ -42,7 +42,7 @@ def plot_sleep_staging_vs_time(time_arr, sleep_stage_arr, ax=None, sleep_stage_m
     ax.set_title('Sleep Staging vs Time')
     return fig, ax
 
-def plot_acceleration_data_skdh(skdh_data):
+def plot_acceleration_data_skdh(skdh_data, fig=None, ax=None):
     """
     Plot acceleration data read using SKDH library
 
@@ -52,7 +52,8 @@ def plot_acceleration_data_skdh(skdh_data):
     Returns:
         tuple: Figure and axes objects for the plot.
     """
-    f, ax = plt.subplots(figsize=(12, 7))
+    if ax is None:
+        fig, ax = plt.subplots(figsize=(12, 7))
     time_arr = skdh_data['time']
     accel_arr = skdh_data['accel']
     time_arr = prepare_time_array(time_arr)
@@ -60,5 +61,5 @@ def plot_acceleration_data_skdh(skdh_data):
     ax.plot(time_arr, accel_arr)
     ax.set_xlabel('Time')
     ax.set_ylabel('Acceleration [g]')
-    f.tight_layout()
-    return f, ax
+    fig.tight_layout()
+    return fig, ax
