@@ -4,3 +4,6 @@
 [submodule "submodules/asleep"]
 	path = submodules/asleep
 	url = git@github.com:vitascope-innovation/asleep.git
+[submodule "submodules/pyActigraphy"]
+	path = submodules/pyActigraphy
+	url = git@github.com:vitascope-innovation/pyActigraphy.git

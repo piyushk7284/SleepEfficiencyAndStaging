@@ -1,2 +1,5 @@
 data/
+asleep_input_dir/
+sleep_wake_input_dir/
+outdir/
 __pycache__
