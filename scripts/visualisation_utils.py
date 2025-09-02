@@ -63,3 +63,25 @@ def plot_acceleration_data_skdh(skdh_data, fig=None, ax=None):
     ax.set_ylabel('Acceleration [g]')
     fig.tight_layout()
     return fig, ax
+
+def plot_time_series_float_data(float_data, datetimes, fig=None, ax=None):
+    """
+    Plot time series float data.
+
+    Parameters:
+        float_data (pd.Series): Series containing float data to plot.
+        datetimes (pd.DatetimeIndex): Datetime index for the x-axis.
+        fig (matplotlib.figure.Figure, optional): Figure to plot on. If None, creates a new figure.
+        ax (matplotlib.axes.Axes, optional): Axes to plot on. If None, creates new axes.
+
+    Returns:
+        tuple: Figure and axes objects for the plot.
+    """
+    if ax is None:
+        fig, ax = plt.subplots(figsize=(12, 4))
+
+    ax.plot(datetimes, float_data, drawstyle='steps-post')
+    ax.set_xlabel('Time')
+    ax.set_ylabel('Value')
+    ax.set_title('Time Series Float Data')
+    return fig, ax
