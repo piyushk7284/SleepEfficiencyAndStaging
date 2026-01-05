@@ -7,3 +7,6 @@
 [submodule "submodules/pyActigraphy"]
 	path = submodules/pyActigraphy
 	url = git@github.com:vitascope-innovation/pyActigraphy.git
+[submodule "submodules/pulseppg"]
+	path = submodules/pulseppg
+	url = https://github.com/maxxu05/pulseppg.git
