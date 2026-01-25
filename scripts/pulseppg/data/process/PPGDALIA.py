@@ -4,7 +4,7 @@ import pandas as pd
 from tqdm import tqdm
 from torch_ecg._preprocessors import Normalize
 from scipy import stats
-from utils import resample_batch_signal, preprocess_one_ppg_signal
+from pulseppg.data.process.utils import resample_batch_signal, preprocess_one_ppg_signal
 import zipfile
 import requests
 

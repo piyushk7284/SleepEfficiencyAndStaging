@@ -6,7 +6,7 @@ import zipfile
 import requests
 from tqdm import tqdm
 from torch_ecg._preprocessors import Normalize
-from utils import resample_batch_signal, preprocess_one_ppg_signal
+from pulseppg.data.process.utils import resample_batch_signal, preprocess_one_ppg_signal
 
 class SDBDataProcessor:
     def __init__(self, zippath: str, ppgpath: str, fs_target: int):

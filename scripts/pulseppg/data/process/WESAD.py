@@ -7,7 +7,7 @@ from tqdm import tqdm
 import zipfile
 from scipy.signal import butter, lfilter
 from scipy import fftpack
-from utils import resample_lerp_vectorized as resample_lerp, resample_batch_signal
+from pulseppg.data.process.utils import resample_lerp_vectorized as resample_lerp, resample_batch_signal
 
 class BasePPGProcessor:
     """
