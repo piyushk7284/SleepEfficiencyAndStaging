@@ -10,3 +10,6 @@
 [submodule "submodules/pulseppg"]
 	path = submodules/pulseppg
 	url = https://github.com/maxxu05/pulseppg.git
+[submodule "submodules/SleepStagePrediction"]
+	path = submodules/SleepStagePrediction
+	url = git@github.com:vitascope-innovation/SleepStagePrediction.git
