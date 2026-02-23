@@ -5,6 +5,7 @@ from utils.binary_to_array import binary_to_array
 from utils.jaccard_overlap import jaccard_overlap, intersection_overlap, relative_start_by_intersection
 from utils.non_max_suppression import non_max_suppression
 from utils.create_directory_tree import create_directory_tree
+from utils.resampling_utils import resample_pchip, resample_with_antialiasing
 
 __all__ = [
     "get_h5_data",
@@ -17,5 +18,7 @@ __all__ = [
     "intersection_overlap",
     "relative_start_by_intersection",
     "non_max_suppression",
-    "create_directory_tree"
+    "create_directory_tree",
+    "resample_pchip",
+    "resample_with_antialiasing"
 ]
