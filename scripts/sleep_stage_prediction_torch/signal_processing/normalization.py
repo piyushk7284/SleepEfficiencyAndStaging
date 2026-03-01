@@ -12,8 +12,12 @@ def adaptive_soft(x, fs, median_window, std_window):
     def normalize(x, fs, median_window, std_window):
         x_ = x + np.random.normal(loc=0, scale=sys.float_info.epsilon, size=(x.shape))
 
-        med_window = (fs * median_window + 1) if (fs * median_window) % 2 == 0 else (fs * median_window)
-        std_window = (fs * std_window + 1) if (fs * std_window) % 2 == 0 else (fs * std_window)
+        med_window = int(fs * median_window)
+        if med_window % 2 == 0:
+            med_window += 1
+        std_window = int(fs * std_window)
+        if std_window % 2 == 0:
+            std_window += 1
         x_med = np.ones((x.shape)) * np.median(x_)
         x_std = np.ones((x.shape)) * np.std(x_)
 
@@ -110,7 +114,9 @@ def soft(x, fs, perc_low, perc_high):
 
 def median(x, fs, window_size):
 
-    window = (fs * window_size + 1) if (fs * window_size) % 2 == 0 else (fs * window_size)
+    window = int(fs * window_size)
+    if window % 2 == 0:
+        window += 1
 
     reduce_dims = False
     if len(x.shape) == 1:
@@ -140,7 +146,9 @@ def median(x, fs, window_size):
 
 def median_filter(x, fs, window_size):
 
-    window = (fs * window_size + 1) if (fs * window_size) % 2 == 0 else (fs * window_size)
+    window = int(fs * window_size)
+    if window % 2 == 0:
+        window += 1
     x_med = np.ones((x.shape)) * np.median(x)
 
     x_pd = pd.Series(x)
@@ -248,8 +256,12 @@ def iqr_normalization_adaptive(x, fs, median_window, iqr_window):
         x_ = x + np.random.normal(loc=0, scale=sys.float_info.epsilon, size=(x.shape))
 
         # fix window parameters to odd number
-        med_window = (fs * median_window + 1) if (fs * median_window) % 2 == 0 else (fs * median_window)
-        iqr_window = (fs * iqr_window + 1) if (fs * iqr_window) % 2 == 0 else (fs * iqr_window)
+        med_window = int(fs * median_window)
+        if med_window % 2 == 0:
+            med_window += 1
+        iqr_window = int(fs * iqr_window)
+        if iqr_window % 2 == 0:
+            iqr_window += 1
 
         # preallocation
         x_med = np.ones((x.shape)) * np.median(x_)
@@ -320,7 +332,9 @@ def log_plus_one(x, fs):
 def rolling_autocorr(x, fs, window):
     x = x[4000*fs: int(fs*4120)]
     x_ = x + np.random.normal(loc=0, scale=sys.float_info.epsilon, size=(x.shape))
-    aut_window = (fs * window + 1) if (fs * window) % 2 == 0 else (fs * window)
+    aut_window = int(fs * window)
+    if aut_window % 2 == 0:
+        aut_window += 1
     x_pd = pd.Series(x_)
     x_out = x_pd.rolling(aut_window).apply(lambda x: x.autocorr(), raw=False)
 

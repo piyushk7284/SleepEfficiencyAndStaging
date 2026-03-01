@@ -19,13 +19,13 @@ def resample_pchip(df, time_col, target_freq):
     df = df.sort_values(by=time_col).reset_index(drop=True)
 
     # 2. Convert datetime to numeric (Unix timestamps in seconds) for interpolation
-    x_orig = df[time_col].view(np.int64) / 1e9
+    x_orig = df[time_col].astype(np.int64) / 1e9
 
     # 3. Create the new time grid
     start_time = df[time_col].iloc[0]
     end_time = df[time_col].iloc[-1]
     new_time_index = pd.date_range(start=start_time, end=end_time, freq=target_freq)
-    x_new = new_time_index.view(np.int64) / 1e9
+    x_new = new_time_index.astype(np.int64) / 1e9
 
     # 4. Prepare the result dictionary
     resampled_data = {time_col: new_time_index}
@@ -81,8 +81,8 @@ def resample_with_antialiasing(df, time_col, fs_orig, target_freq_hz):
     new_times = pd.date_range(start=start_time, end=end_time, periods=num_samples)
 
     # Convert timestamps to numeric for interpolation
-    x_orig = df[time_col].view(np.int64).values
-    x_new = new_times.view(np.int64)
+    x_orig = df[time_col].astype(np.int64).values
+    x_new = new_times.astype(np.int64)
 
     # 4. Filter and Interpolate each signal
     resampled_data = {time_col: new_times}
