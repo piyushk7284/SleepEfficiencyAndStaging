@@ -1,0 +1,14 @@
+# Main configuration for run_sleep_stage_prediction_torch.py
+# ============================================================
+# Hydra automatically resolves the nested config groups listed in `defaults`.
+# All parameters can be overridden from the command line:
+#   python run_sleep_stage_prediction_torch.py \
+#       dataset_config.column_names_mappings.acc_x=accel_x
+
+defaults:
+  - dataset_config: boat_data
+  - data_config: default
+  - model_config: resunet_torch
+  - _self_
+
+output_data_dir: "results/"

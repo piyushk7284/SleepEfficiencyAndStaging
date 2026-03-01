@@ -1,0 +1,17 @@
+# Dataset configuration for sleep stage prediction
+# ==================================================
+
+# Path to a text file listing one raw-signal file (CSV or Parquet) per line
+raw_signal_file_list: "/Users/pranavrao/Desktop/CodeScriptsWorkbooks.nosync/WaveHertzSleepEngine.nosync/code/data/misc/boat_data/file_list.txt"
+
+column_names_mappings:
+  date_time: "date_time"
+  acc_x: "x"
+  acc_y: "y"
+  acc_z: "z"
+  ppg: "ppg"
+  # Uncomment if ground-truth annotations are available:
+  # sleep_stage_annot: "sleep_stage"
+
+sleep_stage_mapping:
+  events_list: ["wake", "light", "deep", "rem"]

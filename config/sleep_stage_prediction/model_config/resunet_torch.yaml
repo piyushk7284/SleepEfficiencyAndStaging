@@ -1,0 +1,16 @@
+# Model configuration for sleep stage prediction
+# =================================================
+
+model_name: "models.CNN.ResUNetTorch"
+
+model_params:
+  input_shape: [30720, 32, 2]     # [fsTime * window, nSpace, nChannels]
+  num_classes: 4
+  num_outputs: 2048               # window // prediction_resolution
+  depth: 9
+  init_filter_num: 16
+  filter_increment_factor: 1.2599210498948732   # 2^(1/3)
+  max_pool_size: [2, 2]
+  kernel_size: [16, 3]
+
+pretrained_checkpoint_path: "/Users/pranavrao/Desktop/CodeScriptsWorkbooks.nosync/WaveHertzSleepEngine.nosync/code/scripts/sleep_stage_prediction/models/pretrained_weights/model-best.pt"

@@ -1,0 +1,56 @@
+# Data configuration for sleep stage prediction
+# ================================================
+
+data_cleaning_and_resampling:
+  drop_initial_other: true        # drop leading rows with annotation "other"
+  raw_signal_frequency: 24        # Hz of the original recording
+  resampling_frequency: 32        # Hz target after resampling
+  resampling_method: "pchip"      # "pchip" or "antialiasing"
+  annotation_window: 30           # Used for grouping by the annotations
+
+data_processing_config:
+  ACC_merge_fft_spec:
+    preprocessing:
+      - { type: "median", args: { window_size: 30 } }
+      - { type: "iqr_normalization_adaptive", args: { iqr_window: 300, median_window: 300 } }
+      - { type: "clip_by_iqr", args: { threshold: 20 } }
+      - type: "cal_psd"
+        args:
+          nfft: 512
+          f_max: 6
+          f_min: 0
+          f_sub: 3
+          window: 320
+          noverlap: 256
+    add: true
+    fs_post: 0.5
+    dimensions: [32, 1]
+    transformations: { freq_mask: {}, time_mask: {}, image_translation: {} }
+    batch_normalization: {}
+
+  PPG_fft_spec:
+    preprocessing:
+      - { type: "zscore", args: {} }
+      - { type: "change_PPG_direction", args: {} }
+      - { type: "iqr_normalization_adaptive", args: { iqr_window: 301, median_window: 301 } }
+      - { type: "clip_by_iqr", args: { threshold: 20 } }
+      - type: "cal_psd"
+        args:
+          nfft: 512
+          f_max: 2.1
+          f_min: 0.1
+          f_sub: 1
+          window: 320
+          noverlap: 256
+    add: false
+    fs_post: 0.5
+    dimensions: [32, 1]
+    transformations: { freq_mask: {}, time_mask: {}, image_translation: {} }
+    batch_normalization: {}
+
+datamodule_config:
+  window: 61440                   # 30 * 2048 seconds
+  number_of_channels: 2
+  prediction_resolution: 30       # seconds per epoch
+  overlap: 0.25
+  batch_size: 1
