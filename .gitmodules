@@ -13,3 +13,6 @@
 [submodule "submodules/SleepStagePrediction"]
 	path = submodules/SleepStagePrediction
 	url = git@github.com:vitascope-innovation/SleepStagePrediction.git
+[submodule "submodules/NeuroKit"]
+	path = submodules/NeuroKit
+	url = git@github.com:vitascope-innovation/NeuroKit.git
