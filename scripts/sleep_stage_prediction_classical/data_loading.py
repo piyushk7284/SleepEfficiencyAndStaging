@@ -43,6 +43,7 @@ def load_raw_data(filepath: str, dataset_config) -> pd.DataFrame:
         and optionally ``sleep_stage_annot``.
         May contain ``sleep_stage_mapping`` with ``events_list`` and
         ``stage_to_event`` sub-keys.
+        May contain ``date_time_kwargs`` as a dict of kwargs for pd.to_datetime.
     """
     ext = os.path.splitext(filepath)[1].lower()
     if ext == ".parquet":
@@ -70,7 +71,10 @@ def load_raw_data(filepath: str, dataset_config) -> pd.DataFrame:
     df = df.rename(columns=rename_dict)
 
     # -- type casting --
-    df["date_time"] = pd.to_datetime(df["date_time"])
+    if "date_time_kwargs" in dataset_config:
+        df["date_time"] = pd.to_datetime(df["date_time"], **dataset_config.date_time_kwargs)
+    else:
+        df["date_time"] = pd.to_datetime(df["date_time"])
     for c in ("acc_x", "acc_y", "acc_z", "ppg"):
         df[c] = df[c].astype(np.float32)
 

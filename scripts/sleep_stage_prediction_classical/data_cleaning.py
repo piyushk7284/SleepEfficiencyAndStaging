@@ -11,31 +11,31 @@ Responsibilities:
     3. Resample raw signals to a target frequency (pchip or anti-aliasing).
 """
 
-import importlib.util
 import logging
-import os
 
 import pandas as pd
 
-# ---------------------------------------------------------------------------
-#  Import resampling utilities directly from the sibling torch package file,
-#  bypassing the utils/__init__.py (which has h5py-dependent imports).
-# ---------------------------------------------------------------------------
-_SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-_RESAMPLING_UTILS_PATH = os.path.join(
-    os.path.dirname(_SCRIPT_DIR),
-    "sleep_stage_prediction_torch",
-    "utils",
-    "resampling_utils.py",
-)
-_spec = importlib.util.spec_from_file_location(
-    "resampling_utils", _RESAMPLING_UTILS_PATH
-)
-_resampling_mod = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(_resampling_mod)
+from utils.resampling_utils import resample_pchip, resample_with_antialiasing
 
-resample_pchip = _resampling_mod.resample_pchip
-resample_with_antialiasing = _resampling_mod.resample_with_antialiasing
+# # ---------------------------------------------------------------------------
+# #  Import resampling utilities directly from the sibling torch package file,
+# #  bypassing the utils/__init__.py (which has h5py-dependent imports).
+# # ---------------------------------------------------------------------------
+# _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+# _RESAMPLING_UTILS_PATH = os.path.join(
+#     os.path.dirname(_SCRIPT_DIR),
+#     "sleep_stage_prediction_torch",
+#     "utils",
+#     "resampling_utils.py",
+# )
+# _spec = importlib.util.spec_from_file_location(
+#     "resampling_utils", _RESAMPLING_UTILS_PATH
+# )
+# _resampling_mod = importlib.util.module_from_spec(_spec)
+# _spec.loader.exec_module(_resampling_mod)
+
+# resample_pchip = _resampling_mod.resample_pchip
+# resample_with_antialiasing = _resampling_mod.resample_with_antialiasing
 
 logger = logging.getLogger(__name__)
 

@@ -13,9 +13,9 @@ import logging
 import numpy as np
 import pandas as pd
 
-from .features.heart_rate_features import extract_hrv_features
-from .features.respiratory_features import extract_rrv_features
-from .features.motion_features import extract_motion_features
+from features.heart_rate_features import extract_hrv_features
+from features.respiratory_features import extract_rrv_features
+from features.motion_features import extract_motion_features
 
 logger = logging.getLogger(__name__)
 

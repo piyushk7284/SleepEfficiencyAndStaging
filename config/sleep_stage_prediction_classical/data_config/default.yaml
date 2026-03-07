@@ -4,10 +4,10 @@
 # -- Cleaning & Resampling --
 data_cleaning_and_resampling:
   drop_initial_other: true
-  annotation_window: 30          # seconds per epoch
-  resampling_frequency: 64       # target Hz (set null to skip resampling)
-  resampling_method: "pchip"     # "pchip" or "antialiasing"
-  raw_signal_frequency: 64       # original Hz (needed for "antialiasing")
+  annotation_window: 30                 # seconds per epoch
+  resampling_frequency: 25              # target Hz (set null to skip resampling)
+  resampling_method: "antialiasing"     # "pchip" or "antialiasing"
+  raw_signal_frequency: 64              # original Hz (needed for "antialiasing")
 
 # -- Feature Extraction --
 feature_extraction:
@@ -62,18 +62,18 @@ feature_extraction:
     rrv_features:
       - RRV_MeanBB
       - RRV_SDBB
-      - RRV_RMSSD
-      - RRV_SDSD
-      - RRV_VLF
+      # - RRV_RMSSD
+      # - RRV_SDSD
+      # - RRV_VLF
       - RRV_LF
       - RRV_HF
-      - RRV_LFHF
-      - RRV_LFn
-      - RRV_HFn
+      # - RRV_LFHF
+      # - RRV_LFn
+      # - RRV_HFn
       - RRV_SD1
       - RRV_SD2
       - RRV_SD1SD2
-      - RRV_ApEn
+      # - RRV_ApEn
 
   # ---- Motion features ----
   motion_features:
@@ -82,7 +82,7 @@ feature_extraction:
       gravity_cutoff: 0.05
       gravity_order: 2
     motion_features:
-      - fmpre_zcm
+      # - fmpre_zcm
       - fmpre_tim
       - fmpre_pim
       - fmpost_zcm

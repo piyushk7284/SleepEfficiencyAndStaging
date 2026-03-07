@@ -19,26 +19,27 @@ For each motion signal the following activity-count features are computed
 """
 
 import logging
-import os
-import sys
 
 import numpy as np
 import pandas as pd
 
-# ---------------------------------------------------------------------------
-#  Import existing modules from sibling packages
-# ---------------------------------------------------------------------------
-_SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-_SCRIPTS_ROOT = os.path.dirname(os.path.dirname(_SCRIPT_DIR))
-if _SCRIPTS_ROOT not in sys.path:
-    sys.path.insert(0, _SCRIPTS_ROOT)
+from utils.signal_preprocessing import remove_gravity
+from utils.activity_count import garmin_zcm, time_above_threshold, proportional_integration_mode
 
-from mems_accel_preprocessing.signal_preprocessing import remove_gravity  # noqa: E402
-from sleep_algo.activity_count import (  # noqa: E402
-    garmin_zcm,
-    time_above_threshold,
-    proportional_integration_mode,
-)
+# # ---------------------------------------------------------------------------
+# #  Import existing modules from sibling packages
+# # ---------------------------------------------------------------------------
+# _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+# _SCRIPTS_ROOT = os.path.dirname(os.path.dirname(_SCRIPT_DIR))
+# if _SCRIPTS_ROOT not in sys.path:
+#     sys.path.insert(0, _SCRIPTS_ROOT)
+
+# from mems_accel_preprocessing.signal_preprocessing import remove_gravity  # noqa: E402
+# from sleep_algo.activity_count import (  # noqa: E402
+#     garmin_zcm,
+#     time_above_threshold,
+#     proportional_integration_mode,
+# )
 
 logger = logging.getLogger(__name__)
 

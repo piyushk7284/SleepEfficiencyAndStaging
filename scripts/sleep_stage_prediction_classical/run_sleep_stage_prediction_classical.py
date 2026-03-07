@@ -31,10 +31,10 @@ import hydra
 import numpy as np
 from omegaconf import DictConfig, OmegaConf
 
-from .data_loading import load_all_data
-from .data_cleaning import clean_and_resample
-from .feature_extraction import extract_features_for_night
-from .training import evaluate_model, impute_features, save_model, train_lda
+from data_loading import load_all_data
+from data_cleaning import clean_and_resample
+from feature_extraction import extract_features_for_night
+from training import evaluate_model, impute_features, save_model, train_lda
 
 logging.basicConfig(
     level=logging.INFO,

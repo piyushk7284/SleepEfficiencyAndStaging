@@ -2,19 +2,24 @@
 # ==============================================================================
 
 # Path to a text file listing one data file per line (CSV / parquet).
-raw_signal_file_list: ???   # REQUIRED – override from CLI or compose
+# raw_signal_file_list: ???   # REQUIRED – override from CLI or compose
+raw_signal_file_list: "/Users/pranavrao/Desktop/CodeScriptsWorkbooks.nosync/WaveHertzSleepEngine.nosync/code/dream_data_files.txt"
 
 # Fraction of files randomly held out for validation (0.0 – 1.0).
 val_ratio: 0.2
 
 # -- Column name mappings (raw data file → canonical names) --
 column_names_mappings:
-  date_time: "time"
-  acc_x: "x"
-  acc_y: "y"
-  acc_z: "z"
-  ppg: "ppg"
+  date_time: "TIMESTAMP"
+  acc_x: "ACC_X"
+  acc_y: "ACC_Y"
+  acc_z: "ACC_Z"
+  ppg: "BVP"
   sleep_stage_annot: "Sleep_Stage"
+
+# -- Date-time parsing --
+date_time_kwargs:
+  unit: "s"
 
 # -- Sleep-stage mapping --
 sleep_stage_mapping:
