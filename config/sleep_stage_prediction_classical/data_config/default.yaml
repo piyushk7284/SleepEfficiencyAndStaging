@@ -14,13 +14,19 @@ feature_extraction:
   # Annotation window must match cleaning config
   annotation_window: 30
 
-  # Analysis windows centred on each epoch
-  window_sizes:
-    - 30
-    - 60
-    - 120
-    - 300
-    - 600
+  # Number of annotation-window lengths to extend LEFT and RIGHT of the
+  # prediction window for each feature analysis window.
+  # Total window = (1 + 2*n) * annotation_window  seconds.
+  # e.g. with annotation_window=30s:
+  #   n=0  →  30 s  (prediction window only)
+  #   n=1  →  90 s  (1 extra on each side)
+  #   n=3  → 210 s  (3 extra on each side)
+  #   n=9  → 570 s  (9 extra on each side)
+  annotation_window_extensions:
+    - 0
+    - 1
+    - 3
+    - 9
 
   # ---- Heart Rate (HRV) features ----
   hr_features:

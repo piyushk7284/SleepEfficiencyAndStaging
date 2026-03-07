@@ -27,6 +27,8 @@ import neurokit2 as nk
 from neurokit2 import ppg_methods, ppg_peaks
 from scipy.interpolate import PchipInterpolator
 
+from features.cache_types import RespiratoryNightCache
+
 logger = logging.getLogger(__name__)
 
 # ── Default RRV feature list ──────────────────────────────────────────────
@@ -200,6 +202,71 @@ def extract_respiratory_signal(
 
 
 # ============================================================================
+#  Whole-night cache
+# ============================================================================
+
+def compute_whole_night_cache_resp_rate(
+    ppg_signal: np.ndarray,
+    sampling_rate: int,
+    feature_config: dict | None = None,
+) -> RespiratoryNightCache:
+    """Pre-compute filtered PPG, peaks, and peak widths for the whole night.
+
+    Parameters
+    ----------
+    ppg_signal : np.ndarray
+        Full-night raw PPG signal.
+    sampling_rate : int
+        PPG sampling rate in Hz.
+    feature_config : dict, optional
+        Uses ``resp_config`` key for filter parameters.
+
+    Returns
+    -------
+    RespiratoryNightCache
+    """
+    if feature_config is None:
+        feature_config = {}
+    resp_cfg = dict(feature_config.get("resp_config", {}))
+
+    hp_freq = float(resp_cfg.get("highpass_freq", 0.067))
+    lp_freq = float(resp_cfg.get("lowpass_freq", 35.0))
+    ppg_method = resp_cfg.get("ppg_peak_method", "elgendi")
+
+    # Band-limit the PPG signal (whole night)
+    ppg_hp = _butter_highpass(ppg_signal, hp_freq, sampling_rate)
+    ppg_lp = _butter_lowpass(ppg_hp, lp_freq, sampling_rate)
+
+    # Find PPG peaks (whole night)
+    methods = ppg_methods(
+        sampling_rate=sampling_rate,
+        method=ppg_method,
+        method_quality="templatematch",
+    )
+    _, info = ppg_peaks(
+        ppg_lp,
+        sampling_rate=sampling_rate,
+        method=methods["method_peaks"],
+        **methods["kwargs_peaks"],
+    )
+    peak_indices = np.array(info["PPG_Peaks"])
+
+    # Peak widths (whole night)
+    widths_values, _, _, _ = peak_widths(ppg_lp, peak_indices, rel_height=0.5)
+
+    # Peak times in seconds
+    peak_times = peak_indices.astype(np.float64) / sampling_rate
+
+    return RespiratoryNightCache(
+        ppg_lp=ppg_lp,
+        peak_indices=peak_indices,
+        peak_widths_values=widths_values,
+        peak_times=peak_times,
+        sampling_rate=sampling_rate,
+    )
+
+
+# ============================================================================
 #  RRV feature extraction
 # ============================================================================
 
@@ -207,13 +274,16 @@ def extract_rrv_features(
     ppg_signal: np.ndarray,
     sampling_rate: int,
     feature_config: dict | None = None,
+    night_cache: RespiratoryNightCache | None = None,
+    window_sample_range: tuple[int, int] | None = None,
 ) -> dict[str, float]:
     """Extract respiratory-rate variability features from raw PPG.
 
     Parameters
     ----------
     ppg_signal : np.ndarray
-        Raw PPG signal for the analysis window.
+        Raw PPG signal for the analysis window.  Ignored when
+        *night_cache* is provided.
     sampling_rate : int
         PPG sampling rate in Hz.
     feature_config : dict, optional
@@ -221,6 +291,12 @@ def extract_rrv_features(
         - ``rrv_features`` : list[str] – subset of RRV features to return.
         - ``resp_config``  : dict – passed to
           :func:`extract_respiratory_signal`.
+    night_cache : RespiratoryNightCache, optional
+        Pre-computed whole-night filtered PPG and peaks.  When provided,
+        peaks within the window are extracted from the cache.
+    window_sample_range : (start_sample, end_sample), optional
+        Half-open sample range ``[start, end)`` into the night-long
+        signal.  Required when *night_cache* is provided.
 
     Returns
     -------
@@ -237,9 +313,54 @@ def extract_rrv_features(
     resp_cfg = dict(feature_config.get("resp_config", {}))
 
     try:
-        resp_signal, resp_fs = extract_respiratory_signal(
-            ppg_signal, sampling_rate, resp_cfg
-        )
+        if night_cache is not None and window_sample_range is not None:
+            # ── Fast path: reuse pre-computed peaks & widths ──────────
+            start_sample, end_sample = window_sample_range
+            bp_low = float(resp_cfg.get("bandpass_low", 0.067))
+            bp_high = float(resp_cfg.get("bandpass_high", 1.0))
+            target_resp_freq = float(resp_cfg.get("target_resp_freq", 12.0))
+            outlier_threshold = float(resp_cfg.get("outlier_threshold", 3.5))
+
+            # Select peaks within the sample range
+            mask = (
+                (night_cache.peak_indices >= start_sample)
+                & (night_cache.peak_indices < end_sample)
+            )
+            win_peak_indices = night_cache.peak_indices[mask]
+            win_widths = night_cache.peak_widths_values[mask]
+
+            if len(win_peak_indices) < 3:
+                raise ValueError(
+                    f"Too few PPG peaks ({len(win_peak_indices)}) in window"
+                )
+
+            # Peak times in seconds (relative to window start, for PCHIP)
+            win_peak_times = win_peak_indices.astype(np.float64) / night_cache.sampling_rate
+
+            # Remove outliers
+            clean_times, clean_widths = _remove_outliers_nonuniform(
+                win_peak_times, win_widths, threshold=outlier_threshold
+            )
+            if len(clean_times) < 3:
+                raise ValueError("Too few clean peaks after outlier removal")
+
+            # Resample to uniform grid at target_resp_freq using PCHIP
+            n_samples = int((clean_times[-1] - clean_times[0]) * target_resp_freq) + 1
+            uniform_times = np.linspace(clean_times[0], clean_times[-1], n_samples)
+
+            pchip_func = PchipInterpolator(clean_times, clean_widths)
+            resp_signal_raw = pchip_func(uniform_times)
+
+            # Band-pass filter (respiratory band)
+            resp_signal = _butter_bandpass(
+                resp_signal_raw, bp_low, bp_high, target_resp_freq
+            )
+            resp_fs = target_resp_freq
+        else:
+            # ── Original (uncached) path ──────────────────────────────
+            resp_signal, resp_fs = extract_respiratory_signal(
+                ppg_signal, sampling_rate, resp_cfg
+            )
 
         # Process with neurokit2
         rsp_signals, rsp_info = nk.rsp_process(

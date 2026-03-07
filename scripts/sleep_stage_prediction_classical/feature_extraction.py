@@ -3,9 +3,11 @@ Feature Extraction Orchestrator
 ================================
 
 Coordinates multi-window feature extraction across heart rate, respiratory,
-and motion feature modules.  For each 30-second prediction epoch, features
-are extracted from multiple analysis windows (e.g. 30 s, 60 s, 120 s, 300 s,
-600 s) centred on the epoch.
+and motion feature modules.  For each prediction epoch (one annotation window
+long), features are extracted from multiple analysis windows defined by the
+number of annotation windows extending *left and right* of the epoch centre.
+For example, with annotation_window=30 s and extension n=3, the analysis
+window spans 30*(1+2*3)=210 s centred on the epoch.
 """
 
 import logging
@@ -13,15 +15,23 @@ import logging
 import numpy as np
 import pandas as pd
 
-from features.heart_rate_features import extract_hrv_features
-from features.respiratory_features import extract_rrv_features
-from features.motion_features import extract_motion_features
+from features.heart_rate_features import extract_hrv_features, compute_whole_night_cache_heart_rate
+from features.respiratory_features import extract_rrv_features, compute_whole_night_cache_resp_rate
+from features.motion_features import extract_motion_features, compute_whole_night_cache_motion
+from features.cache_types import (
+    HeartRateNightCache,
+    MotionNightCache,
+    RespiratoryNightCache,
+)
 
 logger = logging.getLogger(__name__)
 
 # ── Defaults ──────────────────────────────────────────────────────────────
 
-DEFAULT_WINDOW_SIZES = [30, 60, 120, 300, 600]  # seconds
+# Each value n means the feature window extends n annotation-windows to the
+# left AND right of the prediction window:
+#   total window = (1 + 2*n) * annotation_window  seconds
+DEFAULT_ANNOTATION_WINDOW_EXTENSIONS = [0, 1, 3, 9]
 
 
 # ============================================================================
@@ -36,6 +46,11 @@ def extract_features_for_epoch(
     sampling_rate: float,
     window_sizes: list[int],
     feature_config: dict,
+    seconds_from_start: np.ndarray | None = None,
+    annotation_window: int = 30,
+    hr_cache: HeartRateNightCache | None = None,
+    resp_cache: RespiratoryNightCache | None = None,
+    motion_cache: MotionNightCache | None = None,
 ) -> dict[str, float]:
     """Extract features for a single epoch across multiple windows.
 
@@ -52,28 +67,41 @@ def extract_features_for_epoch(
     sampling_rate : float
         Signal sampling rate in Hz.
     window_sizes : list[int]
-        Analysis window sizes in seconds.
+        Pre-computed analysis window sizes in seconds (already converted from
+        ``annotation_window_extensions`` by the caller).
     feature_config : dict
         Configuration dicts for each feature domain:
         - ``hr_features`` : passed to :func:`extract_hrv_features`
         - ``resp_features`` : passed to :func:`extract_rrv_features`
         - ``motion_features`` : passed to :func:`extract_motion_features`
+    seconds_from_start : np.ndarray, optional
+        Pre-computed seconds-from-start array for the full night.  When
+        ``None``, it is computed on the fly (backward compatible).
+    annotation_window : int
+        Annotation window size in seconds (used for motion cache indexing).
+    hr_cache : HeartRateNightCache, optional
+        Pre-computed whole-night heart-rate cache.
+    resp_cache : RespiratoryNightCache, optional
+        Pre-computed whole-night respiratory cache.
+    motion_cache : MotionNightCache, optional
+        Pre-computed whole-night motion cache.
 
     Returns
     -------
     dict[str, float]
         Flat dictionary of features with keys like
-        ``hr_HRV_RMSSD_30s``, ``resp_RRV_MeanBB_60s``,
-        ``motion_fmpre_zcm_120s``, etc.
+        ``hr_HRV_RMSSD_30s``, ``resp_RRV_MeanBB_90s``,
+        ``motion_fmpre_zcm_210s``, etc.
     """
     hr_config = dict(feature_config.get("hr_features", {}))
     resp_config = dict(feature_config.get("resp_features", {}))
     motion_config = dict(feature_config.get("motion_features", {}))
 
-    # Pre-compute numeric seconds column for fast slicing
-    date_time_col = df["date_time"]
-    t0 = date_time_col.iloc[0]
-    seconds_from_start = (date_time_col - t0).dt.total_seconds().values
+    # Pre-compute numeric seconds column for fast slicing (if not provided)
+    if seconds_from_start is None:
+        date_time_col = df["date_time"]
+        t0 = date_time_col.iloc[0]
+        seconds_from_start = (date_time_col - t0).dt.total_seconds().values
 
     all_features: dict[str, float] = {}
 
@@ -96,33 +124,74 @@ def extract_features_for_epoch(
                 "Window %ds @ %.1fs: only %d samples, skipping",
                 win_sec, epoch_centre_sec, mask.sum(),
             )
-            # We still need to produce keys – extract with empty to get keys
-            # Just skip this window entirely; features will be NaN
             continue
 
-        window_df = df.loc[mask]
         suffix = f"_{win_sec}s"
+        window_df = None  # lazily computed only if needed by uncached paths
+
+        # Compute sample-level slice indices for caches
+        sample_indices = np.where(mask)[0]
+        start_sample = int(sample_indices[0])
+        end_sample = int(sample_indices[-1]) + 1  # exclusive
 
         # --- Heart rate features ---
-        ppg_window = window_df["ppg"].values
-        hr_feats = extract_hrv_features(
-            ppg_window, int(sampling_rate), hr_config
-        )
+        if hr_cache is not None:
+            hr_feats = extract_hrv_features(
+                ppg_signal=np.empty(0),  # not used when cache is provided
+                sampling_rate=int(sampling_rate),
+                feature_config=hr_config,
+                night_cache=hr_cache,
+                window_slice=slice(start_sample, end_sample),
+            )
+        else:
+            window_df = df.loc[mask]
+            ppg_window = window_df["ppg"].values
+            hr_feats = extract_hrv_features(
+                ppg_window, int(sampling_rate), hr_config
+            )
         for k, v in hr_feats.items():
             all_features[f"hr_{k}{suffix}"] = v
 
         # --- Respiratory features ---
-        resp_feats = extract_rrv_features(
-            ppg_window, int(sampling_rate), resp_config
-        )
+        if resp_cache is not None:
+            resp_feats = extract_rrv_features(
+                ppg_signal=np.empty(0),  # not used when cache is provided
+                sampling_rate=int(sampling_rate),
+                feature_config=resp_config,
+                night_cache=resp_cache,
+                window_sample_range=(start_sample, end_sample),
+            )
+        else:
+            if window_df is None:
+                window_df = df.loc[mask]
+            ppg_window = window_df["ppg"].values
+            resp_feats = extract_rrv_features(
+                ppg_window, int(sampling_rate), resp_config
+            )
         for k, v in resp_feats.items():
             all_features[f"resp_{k}{suffix}"] = v
 
         # --- Motion features ---
-        acc_window = window_df[["acc_x", "acc_y", "acc_z"]].values
-        motion_feats = extract_motion_features(
-            acc_window, sampling_rate, motion_config
-        )
+        if motion_cache is not None:
+            # Compute annotation-window index range for this feature window
+            aw_start_idx = int(win_start_clipped // annotation_window)
+            aw_end_idx = int(
+                (win_end_clipped + annotation_window - 1) // annotation_window
+            )
+            motion_feats = extract_motion_features(
+                acc_xyz=np.empty((0, 3)),  # not used when cache is provided
+                sampling_rate=sampling_rate,
+                feature_config=motion_config,
+                night_cache=motion_cache,
+                annotation_window_indices=(aw_start_idx, aw_end_idx),
+            )
+        else:
+            if window_df is None:
+                window_df = df.loc[mask]
+            acc_window = window_df[["acc_x", "acc_y", "acc_z"]].values
+            motion_feats = extract_motion_features(
+                acc_window, sampling_rate, motion_config
+            )
         for k, v in motion_feats.items():
             all_features[f"motion_{k}{suffix}"] = v
 
@@ -151,7 +220,11 @@ def extract_features_for_night(
         Signal sampling rate in Hz.
     feature_config : dict
         Must contain:
-        - ``window_sizes`` : list[int] (default ``[30, 60, 120, 300, 600]``)
+        - ``annotation_window_extensions`` : list[int]
+            Number of annotation-window lengths to extend LEFT and RIGHT of the
+            prediction window for each analysis window.
+            Total window = ``(1 + 2*n) * annotation_window`` seconds.
+            Defaults to ``[0, 1, 3, 9]``.
         - ``annotation_window`` : int (default 30)
         - ``hr_features``, ``resp_features``, ``motion_features`` : dicts.
 
@@ -162,15 +235,61 @@ def extract_features_for_night(
         label strings (e.g. ``"wake"``, ``"light"``, ``"deep"``, ``"rem"``),
         ``feature_names`` is the ordered list of feature column names.
     """
-    window_sizes = list(
-        feature_config.get("window_sizes", DEFAULT_WINDOW_SIZES)
-    )
     annotation_window = int(feature_config.get("annotation_window", 30))
+    extensions = list(
+        feature_config.get(
+            "annotation_window_extensions", DEFAULT_ANNOTATION_WINDOW_EXTENSIONS
+        )
+    )
+    # Convert each extension n → total window seconds: (1 + 2*n) * annotation_window
+    window_sizes = [
+        int((1 + 2 * n) * annotation_window) for n in extensions
+    ]
 
     date_time_col = df["date_time"]
     t0 = date_time_col.iloc[0]
     signal_duration_sec = (date_time_col.iloc[-1] - t0).total_seconds()
 
+    # Pre-compute seconds-from-start for the entire night (avoids per-epoch
+    # datetime arithmetic)
+    seconds_from_start = (date_time_col - t0).dt.total_seconds().values
+
+    # ── Compute whole-night caches ────────────────────────────────────────
+    hr_config = dict(feature_config.get("hr_features", {}))
+    resp_config = dict(feature_config.get("resp_features", {}))
+    motion_config = dict(feature_config.get("motion_features", {}))
+
+    ppg_signal = df["ppg"].values
+    acc_xyz = df[["acc_x", "acc_y", "acc_z"]].values
+
+    logger.info("Computing whole-night heart-rate cache …")
+    try:
+        hr_cache = compute_whole_night_cache_heart_rate(
+            ppg_signal, int(sampling_rate), hr_config
+        )
+    except Exception as exc:
+        logger.warning("Heart-rate cache computation failed: %s – falling back to per-epoch", exc)
+        hr_cache = None
+
+    logger.info("Computing whole-night respiratory cache …")
+    try:
+        resp_cache = compute_whole_night_cache_resp_rate(
+            ppg_signal, int(sampling_rate), resp_config
+        )
+    except Exception as exc:
+        logger.warning("Respiratory cache computation failed: %s – falling back to per-epoch", exc)
+        resp_cache = None
+
+    logger.info("Computing whole-night motion cache …")
+    try:
+        motion_cache = compute_whole_night_cache_motion(
+            acc_xyz, sampling_rate, annotation_window, motion_config
+        )
+    except Exception as exc:
+        logger.warning("Motion cache computation failed: %s – falling back to per-epoch", exc)
+        motion_cache = None
+
+    # ── Epoch loop ────────────────────────────────────────────────────────
     all_epoch_features: list[dict[str, float]] = []
     labels: list[str] = []
 
@@ -202,6 +321,11 @@ def extract_features_for_night(
             sampling_rate=sampling_rate,
             window_sizes=window_sizes,
             feature_config=feature_config,
+            seconds_from_start=seconds_from_start,
+            annotation_window=annotation_window,
+            hr_cache=hr_cache,
+            resp_cache=resp_cache,
+            motion_cache=motion_cache,
         )
 
         if feats:

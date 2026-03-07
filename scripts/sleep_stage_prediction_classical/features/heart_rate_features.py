@@ -23,6 +23,8 @@ import neurokit2 as nk
 from neurokit2 import ppg_methods, ppg_clean, ppg_peaks
 from neurokit2.signal import signal_rate
 
+from features.cache_types import HeartRateNightCache
+
 logger = logging.getLogger(__name__)
 
 # ── Default feature sets (matching the Samsung-paper LDA notebook) ─────────
@@ -118,6 +120,43 @@ def ppg_process(
 
 
 # ============================================================================
+#  Whole-night cache
+# ============================================================================
+
+def compute_whole_night_cache_heart_rate(
+    ppg_signal: np.ndarray,
+    sampling_rate: int,
+    feature_config: dict | None = None,
+) -> HeartRateNightCache:
+    """Pre-compute PPG peaks for the entire night.
+
+    Parameters
+    ----------
+    ppg_signal : np.ndarray
+        Full-night raw PPG signal.
+    sampling_rate : int
+        PPG sampling rate in Hz.
+    feature_config : dict, optional
+        Uses ``ppg_clean_method`` key (default ``"elgendi"``).
+
+    Returns
+    -------
+    HeartRateNightCache
+    """
+    if feature_config is None:
+        feature_config = {}
+    ppg_method = feature_config.get("ppg_clean_method", "elgendi")
+
+    signals_df, _ = ppg_process(
+        ppg_signal, sampling_rate=sampling_rate, method=ppg_method
+    )
+    return HeartRateNightCache(
+        ppg_peaks=signals_df["PPG_Peaks"],
+        sampling_rate=sampling_rate,
+    )
+
+
+# ============================================================================
 #  HRV feature extraction
 # ============================================================================
 
@@ -125,13 +164,16 @@ def extract_hrv_features(
     ppg_signal: np.ndarray,
     sampling_rate: int,
     feature_config: dict | None = None,
+    night_cache: HeartRateNightCache | None = None,
+    window_slice: slice | None = None,
 ) -> dict[str, float]:
     """Extract HRV features from a raw PPG window.
 
     Parameters
     ----------
     ppg_signal : np.ndarray
-        Raw PPG signal for the analysis window.
+        Raw PPG signal for the analysis window.  Ignored when
+        *night_cache* is provided.
     sampling_rate : int
         PPG sampling rate in Hz.
     feature_config : dict, optional
@@ -141,6 +183,13 @@ def extract_hrv_features(
         - ``nonlinear_domain_features`` : list[str]
         - ``invert_features_to_rate`` : dict[str, str]
         - ``ppg_clean_method`` : str (default ``"elgendi"``)
+    night_cache : HeartRateNightCache, optional
+        Pre-computed whole-night PPG peaks.  When provided, the peak
+        series is sliced using *window_slice* instead of re-running
+        `ppg_process`.
+    window_slice : slice, optional
+        Sample-level slice into the night-long peak series.  Required
+        when *night_cache* is provided.
 
     Returns
     -------
@@ -173,10 +222,14 @@ def extract_hrv_features(
 
     # --- process PPG and compute HRV ---
     try:
-        signals_df, info = ppg_process(
-            ppg_signal, sampling_rate=sampling_rate, method=ppg_method
-        )
-        peaks_series = signals_df["PPG_Peaks"]
+        if night_cache is not None and window_slice is not None:
+            # Fast path: reuse whole-night peaks
+            peaks_series = night_cache.ppg_peaks.iloc[window_slice].reset_index(drop=True)
+        else:
+            signals_df, _ = ppg_process(
+                ppg_signal, sampling_rate=sampling_rate, method=ppg_method
+            )
+            peaks_series = signals_df["PPG_Peaks"]
 
         # nk.hrv needs at least 2 peaks
         if peaks_series.sum() < 2:
