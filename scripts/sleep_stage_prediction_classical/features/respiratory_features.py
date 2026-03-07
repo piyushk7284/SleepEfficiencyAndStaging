@@ -367,6 +367,10 @@ def extract_rrv_features(
             resp_signal, sampling_rate=int(resp_fs)
         )
 
+        # If rsp_signals["RSP_Rate"] is all Nans or rsp_info["RSP_Troughs"] is all Nans (the case when there are too few peaks for signal_peaks function inside rsp_process), raise Exception
+        if rsp_signals["RSP_Rate"].isnull().all() or rsp_info["RSP_Troughs"].isnull().all():
+            raise Exception("Too few peaks for respiratory rate extraction")
+
         # Extract RRV features
         rrv_df = nk.rsp_rrv(
             rsp_signals["RSP_Rate"],

@@ -235,9 +235,12 @@ def extract_hrv_features(
         if peaks_series.sum() < 2:
             raise ValueError("Too few peaks for HRV computation")
 
-        hrv_df = nk.hrv(
-            peaks_series, sampling_rate=sampling_rate, show=False
-        )
+        ## Ignore warnings from nk.hrv, as Non linear features raise random warnings
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            hrv_df = nk.hrv(
+                peaks_series, sampling_rate=sampling_rate, show=False
+            )
     except Exception as exc:
         logger.debug("HRV extraction failed: %s", exc)
         return {_output_key(f, invert_map): np.nan for f in all_requested}

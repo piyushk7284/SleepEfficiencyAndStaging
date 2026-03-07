@@ -35,6 +35,7 @@ if _PKG_ROOT not in sys.path:
 from feature_extraction import (
     extract_features_for_night,
     extract_features_for_epoch,
+    _resolve_window_sizes,
 )
 
 
@@ -127,9 +128,11 @@ def run_comparison(
 
     feature_config = {
         "annotation_window": annotation_window,
-        "annotation_window_extensions": [0, 1, 3],
+        "annotation_window_extensions": [0, 1, 3, 9],
         "hr_features": {},
-        "resp_features": {},
+        "resp_features": {
+            "annotation_window_extensions": [2, 5, 9],
+        },
         "motion_features": {},
     }
 
@@ -147,8 +150,16 @@ def run_comparison(
     # directly, without passing any cache objects (the original behavior).
     logger.info("Running extract_features_for_night WITHOUT caching …")
 
-    extensions = feature_config["annotation_window_extensions"]
-    window_sizes = [int((1 + 2 * n) * annotation_window) for n in extensions]
+    default_extensions = feature_config["annotation_window_extensions"]
+    hr_window_sizes = _resolve_window_sizes(
+        feature_config, "hr_features", default_extensions, annotation_window
+    )
+    resp_window_sizes = _resolve_window_sizes(
+        feature_config, "resp_features", default_extensions, annotation_window
+    )
+    motion_window_sizes = _resolve_window_sizes(
+        feature_config, "motion_features", default_extensions, annotation_window
+    )
 
     date_time_col = df["date_time"]
     t0 = date_time_col.iloc[0]
@@ -174,7 +185,9 @@ def run_comparison(
             signal_start_sec=0,
             signal_end_sec=signal_duration_sec_val,
             sampling_rate=sampling_rate,
-            window_sizes=window_sizes,
+            hr_window_sizes=hr_window_sizes,
+            resp_window_sizes=resp_window_sizes,
+            motion_window_sizes=motion_window_sizes,
             feature_config=feature_config,
             # No caches passed → uncached path
         )
