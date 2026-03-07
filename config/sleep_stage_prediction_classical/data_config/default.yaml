@@ -1,0 +1,97 @@
+# Data processing configuration – cleaning, resampling, feature extraction, LDA
+# ===============================================================================
+
+# -- Cleaning & Resampling --
+data_cleaning_and_resampling:
+  drop_initial_other: true
+  annotation_window: 30          # seconds per epoch
+  resampling_frequency: 64       # target Hz (set null to skip resampling)
+  resampling_method: "pchip"     # "pchip" or "antialiasing"
+  raw_signal_frequency: 64       # original Hz (needed for "antialiasing")
+
+# -- Feature Extraction --
+feature_extraction:
+  # Annotation window must match cleaning config
+  annotation_window: 30
+
+  # Analysis windows centred on each epoch
+  window_sizes:
+    - 30
+    - 60
+    - 120
+    - 300
+    - 600
+
+  # ---- Heart Rate (HRV) features ----
+  hr_features:
+    ppg_clean_method: "elgendi"
+    time_domain_features:
+      - HRV_RMSSD
+      - HRV_pNN50
+      - HRV_pNN20
+      - HRV_MeanNN
+      - HRV_Prc80NN
+      - HRV_Prc20NN
+    frequency_domain_features:
+      - HRV_HF
+      - HRV_LF
+      - HRV_VLF
+      - HRV_TP
+    nonlinear_domain_features:
+      - HRV_SD1
+      - HRV_SD2
+      - HRV_SD1SD2
+      - HRV_CSI
+      - HRV_CVI
+      - HRV_CSI_Modified
+    invert_features_to_rate:
+      HRV_MeanNN: HRV_Rate
+      HRV_Prc80NN: HRV_Rate_80
+      HRV_Prc20NN: HRV_Rate_20
+
+  # ---- Respiratory (RRV) features ----
+  resp_features:
+    resp_config:
+      highpass_freq: 0.067
+      lowpass_freq: 35.0
+      bandpass_low: 0.067
+      bandpass_high: 1.0
+      target_resp_freq: 12.0
+      outlier_threshold: 3.5
+      ppg_peak_method: "elgendi"
+    rrv_features:
+      - RRV_MeanBB
+      - RRV_SDBB
+      - RRV_RMSSD
+      - RRV_SDSD
+      - RRV_VLF
+      - RRV_LF
+      - RRV_HF
+      - RRV_LFHF
+      - RRV_LFn
+      - RRV_HFn
+      - RRV_SD1
+      - RRV_SD2
+      - RRV_SD1SD2
+      - RRV_ApEn
+
+  # ---- Motion features ----
+  motion_features:
+    threshold: 0.1
+    motion_config:
+      gravity_cutoff: 0.05
+      gravity_order: 2
+    motion_features:
+      - fmpre_zcm
+      - fmpre_tim
+      - fmpre_pim
+      - fmpost_zcm
+      - fmpost_tim
+      - fmpost_pim
+
+# -- LDA configuration --
+lda_config:
+  solver: "svd"
+  shrinkage: null
+  n_components: null
+  impute_strategy: "median"

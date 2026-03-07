@@ -1,0 +1,32 @@
+# Dataset configuration – column mappings, file list, stage mapping, val split
+# ==============================================================================
+
+# Path to a text file listing one data file per line (CSV / parquet).
+raw_signal_file_list: ???   # REQUIRED – override from CLI or compose
+
+# Fraction of files randomly held out for validation (0.0 – 1.0).
+val_ratio: 0.2
+
+# -- Column name mappings (raw data file → canonical names) --
+column_names_mappings:
+  date_time: "time"
+  acc_x: "x"
+  acc_y: "y"
+  acc_z: "z"
+  ppg: "ppg"
+  sleep_stage_annot: "Sleep_Stage"
+
+# -- Sleep-stage mapping --
+sleep_stage_mapping:
+  events_list:
+    - wake
+    - light
+    - deep
+    - rem
+  # Map raw annotation labels to canonical 4-stage names.
+  stage_to_event:
+    W: wake
+    R: rem
+    N1: light
+    N2: light
+    N3: deep

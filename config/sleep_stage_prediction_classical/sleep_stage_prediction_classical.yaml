@@ -1,0 +1,16 @@
+# Main configuration for run_sleep_stage_prediction_classical.py
+# ================================================================
+# Hydra automatically resolves the nested config groups listed in
+# `defaults`.  All parameters can be overridden from the command line:
+#
+#   python -m scripts.sleep_stage_prediction_classical.run_sleep_stage_prediction_classical \
+#       dataset_config.column_names_mappings.acc_x=accel_x \
+#       data_config.feature_extraction.window_sizes='[30,60,120]'
+
+defaults:
+  - dataset_config: default
+  - data_config: default
+  - _self_
+
+output_dir: "results/sleep_stage_classical/"
+seed: 42
