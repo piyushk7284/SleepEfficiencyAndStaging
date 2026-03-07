@@ -31,7 +31,7 @@ import hydra
 import numpy as np
 from omegaconf import DictConfig, OmegaConf
 
-from data_loading import load_all_data
+from data_loading import load_all_data, load_raw_data
 from data_cleaning import clean_and_resample
 from feature_extraction import extract_features_for_night
 from training import evaluate_model, impute_features, save_model, train_lda
@@ -48,12 +48,16 @@ logger = logging.getLogger(__name__)
 # ============================================================================
 
 def _extract_split_features(
-    data_list: list[tuple[str, "pd.DataFrame"]],
+    file_paths: list[str],
+    dataset_config,
     cleaning_config,
     feature_config: dict,
     events_list: list[str],
 ) -> tuple[np.ndarray, np.ndarray, list[str]]:
     """Extract features for an entire data split (train or val).
+
+    Each file is loaded, processed, and immediately released so that only
+    one night's raw DataFrame lives in memory at a time.
 
     Returns
     -------
@@ -63,20 +67,23 @@ def _extract_split_features(
     all_y = []
     feature_names: list[str] = []
 
-    for file_idx, (filepath, df) in enumerate(data_list):
+    for file_idx, filepath in enumerate(file_paths):
+        # 1. Load raw data for this file only
+        df = load_raw_data(filepath, dataset_config)
+
         logger.info(
             "  [%d/%d] %s  (%d rows)",
-            file_idx + 1, len(data_list), filepath, len(df),
+            file_idx + 1, len(file_paths), filepath, len(df),
         )
 
-        # 1. Clean & resample
+        # 2. Clean & resample
         df_clean, grouped_stages = clean_and_resample(df, cleaning_config)
 
         if grouped_stages is None:
             logger.warning("  No annotations → skipping %s", filepath)
             continue
 
-        # 2. Determine effective sampling rate
+        # 3. Determine effective sampling rate
         resampling_freq = float(
             cleaning_config.get(
                 "resampling_frequency",
@@ -84,7 +91,7 @@ def _extract_split_features(
             )
         )
 
-        # 3. Extract features
+        # 4. Extract features
         X_night, y_night, feat_names = extract_features_for_night(
             df_clean,
             grouped_stages,
@@ -155,14 +162,14 @@ def main(cfg: DictConfig) -> None:
         data_config.get("lda_config", DictConfig({})), resolve=True
     )
 
-    # ---- 1. Load & split data ----
-    logger.info("=== Loading data ===")
-    train_data, val_data = load_all_data(dataset_config, seed=seed)
+    # ---- 1. Split data (no DataFrames loaded yet) ----
+    logger.info("=== Splitting data ===")
+    train_files, val_files = load_all_data(dataset_config, seed=seed)
 
     # ---- 2. Extract training features ----
     logger.info("=== Extracting training features ===")
     X_train, y_train, feature_names = _extract_split_features(
-        train_data, cleaning_config, feature_config, events_list
+        train_files, dataset_config, cleaning_config, feature_config, events_list
     )
     logger.info(
         "Training set: %d epochs × %d features", X_train.shape[0], X_train.shape[1]
@@ -175,7 +182,7 @@ def main(cfg: DictConfig) -> None:
     # ---- 3. Extract validation features ----
     logger.info("=== Extracting validation features ===")
     X_val, y_val, _ = _extract_split_features(
-        val_data, cleaning_config, feature_config, events_list
+        val_files, dataset_config, cleaning_config, feature_config, events_list
     )
     logger.info(
         "Validation set: %d epochs × %d features",

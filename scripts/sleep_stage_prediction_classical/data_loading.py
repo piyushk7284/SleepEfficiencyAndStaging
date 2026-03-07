@@ -108,8 +108,11 @@ def load_raw_data(filepath: str, dataset_config) -> pd.DataFrame:
 # ============================================================================
 
 def load_all_data(dataset_config, seed: int = 42):
-    """Load every file listed in ``raw_signal_file_list`` and split into
-    train / validation sets.
+    """Determine the train / validation file split.
+
+    Only reads the file-list manifest and partitions paths; it does **not**
+    load any DataFrames into memory.  Data is loaded lazily, one file at a
+    time, inside :func:`_extract_split_features`.
 
     Parameters
     ----------
@@ -124,10 +127,10 @@ def load_all_data(dataset_config, seed: int = 42):
 
     Returns
     -------
-    train_data : list[tuple[str, pd.DataFrame]]
-        List of ``(filepath, dataframe)`` pairs for training.
-    val_data : list[tuple[str, pd.DataFrame]]
-        List of ``(filepath, dataframe)`` pairs for validation.
+    train_files : list[str]
+        File paths reserved for training.
+    val_files : list[str]
+        File paths reserved for validation.
     """
     file_list_path = dataset_config.raw_signal_file_list
     with open(file_list_path, "r") as f:
@@ -142,9 +145,9 @@ def load_all_data(dataset_config, seed: int = 42):
     shuffled = list(file_paths)
     rng.shuffle(shuffled)
 
-    val_files = set(shuffled[:n_val])
-    train_files = [fp for fp in file_paths if fp not in val_files]
-    val_files_list = [fp for fp in file_paths if fp in val_files]
+    val_files_set = set(shuffled[:n_val])
+    train_files = [fp for fp in file_paths if fp not in val_files_set]
+    val_files_list = [fp for fp in file_paths if fp in val_files_set]
 
     logger.info(
         "Split: %d train files, %d val files (val_ratio=%.2f)",
@@ -153,11 +156,4 @@ def load_all_data(dataset_config, seed: int = 42):
         val_ratio,
     )
 
-    train_data = [
-        (fp, load_raw_data(fp, dataset_config)) for fp in train_files
-    ]
-    val_data = [
-        (fp, load_raw_data(fp, dataset_config)) for fp in val_files_list
-    ]
-
-    return train_data, val_data
+    return train_files, val_files_list
