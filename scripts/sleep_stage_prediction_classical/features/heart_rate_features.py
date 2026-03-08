@@ -15,6 +15,7 @@ Pipeline (following the Samsung-paper LDA notebook):
 """
 
 import logging
+import warnings
 
 import numpy as np
 import pandas as pd

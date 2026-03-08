@@ -18,6 +18,7 @@ Pipeline (following the BIDMC sub-section in ``sleep_staging_lda_samsung_paper.i
 """
 
 import logging
+import warnings
 
 import numpy as np
 import pandas as pd
