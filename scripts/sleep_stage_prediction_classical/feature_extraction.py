@@ -11,6 +11,9 @@ window spans 30*(1+2*3)=210 s centred on the epoch.
 """
 
 import logging
+from typing import Optional
+
+from tqdm import tqdm
 
 import numpy as np
 import pandas as pd
@@ -59,8 +62,6 @@ def _resolve_window_sizes(
 def extract_features_for_epoch(
     df: pd.DataFrame,
     epoch_centre_sec: float,
-    signal_start_sec: float,
-    signal_end_sec: float,
     sampling_rate: float,
     hr_window_sizes: list[int],
     resp_window_sizes: list[int],
@@ -84,10 +85,6 @@ def extract_features_for_epoch(
         Resampled signal DataFrame (columns: date_time, acc_x/y/z, ppg).
     epoch_centre_sec : float
         Centre of the prediction epoch in seconds from signal start.
-    signal_start_sec : float
-        Absolute start time of the signal in epoch-seconds.
-    signal_end_sec : float
-        Absolute end time of the signal in epoch-seconds.
     sampling_rate : float
         Signal sampling rate in Hz.
     hr_window_sizes : list[int]
@@ -235,6 +232,50 @@ def extract_features_for_epoch(
 
 
 # ============================================================================
+#  Parallel worker (must be top-level to be picklable by multiprocessing)
+# ============================================================================
+
+def _extract_epoch_worker_packed(args: tuple) -> Optional[tuple]:
+    """Single-argument wrapper around _extract_epoch_worker for pool.imap."""
+    return _extract_epoch_worker(*args)
+
+
+def _extract_epoch_worker(
+    df: pd.DataFrame,
+    epoch_centre_sec: float,
+    sampling_rate: float,
+    hr_window_sizes: list,
+    resp_window_sizes: list,
+    motion_window_sizes: list,
+    feature_config: dict,
+    seconds_from_start: np.ndarray,
+    annotation_window: int,
+    hr_cache,
+    resp_cache,
+    motion_cache,
+    label: str,
+) -> Optional[tuple]:
+    """Worker called by Pool for a single epoch.  Returns (feats, label) or None."""
+    feats = extract_features_for_epoch(
+        df=df,
+        epoch_centre_sec=epoch_centre_sec,
+        sampling_rate=sampling_rate,
+        hr_window_sizes=hr_window_sizes,
+        resp_window_sizes=resp_window_sizes,
+        motion_window_sizes=motion_window_sizes,
+        feature_config=feature_config,
+        seconds_from_start=seconds_from_start,
+        annotation_window=annotation_window,
+        hr_cache=hr_cache,
+        resp_cache=resp_cache,
+        motion_cache=motion_cache,
+    )
+    if feats:
+        return feats, label
+    return None
+
+
+# ============================================================================
 #  Full-night feature extraction
 # ============================================================================
 
@@ -297,7 +338,6 @@ def extract_features_for_night(
 
     date_time_col = df["date_time"]
     t0 = date_time_col.iloc[0]
-    signal_duration_sec = (date_time_col.iloc[-1] - t0).total_seconds()
 
     # Pre-compute seconds-from-start for the entire night (avoids per-epoch
     # datetime arithmetic)
@@ -338,22 +378,16 @@ def extract_features_for_night(
         logger.warning("Motion cache computation failed: %s – falling back to per-epoch", exc)
         motion_cache = None
 
-    # ── Epoch loop ────────────────────────────────────────────────────────
-    all_epoch_features: list[dict[str, float]] = []
-    labels: list[str] = []
+    # ── Build task list (skip ambiguous / missing epochs) ─────────────────
+    tasks: list[tuple] = []
 
-    for epoch_idx, (epoch_time, stage_set) in enumerate(
-        grouped_sleep_stages.items()
-    ):
-        # Skip ambiguous or missing epochs
+    for epoch_time, stage_set in grouped_sleep_stages.items():
         if not isinstance(stage_set, set):
             stage_set = {stage_set}
 
-        # Remove 'other' from the set
         stage_set_clean = stage_set - {"other"}
 
         if len(stage_set_clean) != 1:
-            # Ambiguous epoch – skip
             continue
 
         label = next(iter(stage_set_clean))
@@ -362,26 +396,57 @@ def extract_features_for_night(
         epoch_offset_sec = (epoch_time - t0).total_seconds()
         epoch_centre_sec = epoch_offset_sec + annotation_window / 2.0
 
-        feats = extract_features_for_epoch(
+        tasks.append((
             df,
             epoch_centre_sec,
-            signal_start_sec=0,
-            signal_end_sec=signal_duration_sec,
-            sampling_rate=sampling_rate,
-            hr_window_sizes=hr_window_sizes,
-            resp_window_sizes=resp_window_sizes,
-            motion_window_sizes=motion_window_sizes,
-            feature_config=feature_config,
-            seconds_from_start=seconds_from_start,
-            annotation_window=annotation_window,
-            hr_cache=hr_cache,
-            resp_cache=resp_cache,
-            motion_cache=motion_cache,
-        )
+            sampling_rate,
+            hr_window_sizes,
+            resp_window_sizes,
+            motion_window_sizes,
+            feature_config,
+            seconds_from_start,
+            annotation_window,
+            hr_cache,
+            resp_cache,
+            motion_cache,
+            label,
+        ))
 
-        if feats:
+    if not tasks:
+        return np.empty((0, 0)), np.empty(0, dtype=str), []
+
+    # ── Parallel epoch processing ─────────────────────────────────────────
+    # n_workers = multiprocessing.cpu_count()
+    n_workers = int(feature_config.get("num_workers", 1))
+    logger.info("Processing %d epochs in parallel (workers=%d) …", len(tasks), n_workers)
+
+    if n_workers == 1:
+        # Serial path – no Pool overhead, full tracebacks, easy to debug
+        results = [
+            _extract_epoch_worker_packed(task)
+            for task in tqdm(tasks, desc="Extracting epoch features", unit="epoch")
+        ]
+    else:
+        import multiprocessing
+
+        with multiprocessing.Pool(processes=n_workers) as pool:
+            results = list(
+                tqdm(
+                    pool.imap(_extract_epoch_worker_packed, tasks),
+                    total=len(tasks),
+                    desc="Extracting epoch features",
+                    unit="epoch",
+                )
+            )
+
+    # Filter out None results (epochs where feats was empty)
+    all_epoch_features: list[dict[str, float]] = []
+    labels: list[str] = []
+    for result in results:
+        if result is not None:
+            feats, lbl = result
             all_epoch_features.append(feats)
-            labels.append(label)
+            labels.append(lbl)
 
     if not all_epoch_features:
         return np.empty((0, 0)), np.empty(0, dtype=str), []
