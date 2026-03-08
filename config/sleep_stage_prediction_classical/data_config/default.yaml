@@ -22,6 +22,10 @@ feature_extraction:
   #   n=1  →  90 s  (1 extra on each side)
   #   n=3  → 210 s  (3 extra on each side)
   #   n=9  → 570 s  (9 extra on each side)
+  #
+  # This default is used for any feature type that does NOT define its own
+  # annotation_window_extensions inside its block (see hr_features /
+  # resp_features / motion_features below).
   annotation_window_extensions:
     - 0
     - 1
@@ -30,6 +34,13 @@ feature_extraction:
 
   # ---- Heart Rate (HRV) features ----
   hr_features:
+    # Optional per-feature override. Remove (or comment out) to use the
+    # top-level annotation_window_extensions default above.
+    # annotation_window_extensions:
+    #   - 0
+    #   - 1
+    #   - 3
+    #   - 9
     ppg_clean_method: "elgendi"
     time_domain_features:
       - HRV_RMSSD
@@ -57,6 +68,12 @@ feature_extraction:
 
   # ---- Respiratory (RRV) features ----
   resp_features:
+    # Optional per-feature override.
+    # For  respiration features extraction, using < 150 s window size results in too few peaks
+    annotation_window_extensions:
+      - 3
+      - 5
+      - 9
     resp_config:
       highpass_freq: 0.067
       lowpass_freq: 35.0
@@ -83,6 +100,12 @@ feature_extraction:
 
   # ---- Motion features ----
   motion_features:
+    # Optional per-feature override.
+    # annotation_window_extensions:
+    #   - 0
+    #   - 1
+    #   - 3
+    #   - 9
     threshold: 0.1
     motion_config:
       gravity_cutoff: 0.05

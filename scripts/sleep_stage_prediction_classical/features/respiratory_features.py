@@ -363,9 +363,11 @@ def extract_rrv_features(
             )
 
         # Process with neurokit2
-        rsp_signals, rsp_info = nk.rsp_process(
-            resp_signal, sampling_rate=int(resp_fs)
-        )
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            rsp_signals, rsp_info = nk.rsp_process(
+                resp_signal, sampling_rate=int(resp_fs)
+            )
 
         # If rsp_signals["RSP_Rate"] is all Nans or rsp_info["RSP_Troughs"] is all Nans (the case when there are too few peaks for signal_peaks function inside rsp_process), raise Exception
         if rsp_signals["RSP_Rate"].isnull().all() or rsp_info["RSP_Troughs"].isnull().all():
