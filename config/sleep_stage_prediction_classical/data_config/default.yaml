@@ -12,7 +12,7 @@ data_cleaning_and_resampling:
 # -- Feature Extraction --
 feature_extraction:
   # Number of parallel workers
-  num_workers: 1
+  num_workers: 8
   # Annotation window must match cleaning config
   annotation_window: 30
 
@@ -84,18 +84,20 @@ feature_extraction:
       ppg_peak_method: "elgendi"
     rrv_features:
       - RRV_MeanBB
+      - RRV_MedianBB
       - RRV_SDBB
+      - RRV_CVBB
       # - RRV_RMSSD
       # - RRV_SDSD
       # - RRV_VLF
-      - RRV_LF
-      - RRV_HF
+      # - RRV_LF
+      # - RRV_HF
       # - RRV_LFHF
       # - RRV_LFn
       # - RRV_HFn
-      - RRV_SD1
-      - RRV_SD2
-      - RRV_SD1SD2
+      # - RRV_SD1
+      # - RRV_SD2
+      # - RRV_SD1SD2
       # - RRV_ApEn
 
   # ---- Motion features ----

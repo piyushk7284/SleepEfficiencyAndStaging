@@ -51,6 +51,18 @@ DEFAULT_RRV_FEATURES = [
     "RRV_ApEn",
 ]
 
+# Features that can be computed by rsp_rrv_time (time-domain only, no nk.rsp_rrv needed)
+RRV_TIME_FEATURES: frozenset[str] = frozenset([
+    "RRV_MeanBB",
+    "RRV_SDBB",
+    "RRV_RMSSD",
+    "RRV_SDSD",
+    "RRV_CVBB",
+    "RRV_CVSD",
+    "RRV_MedianBB",
+    # "RRV_MCVBB",
+])
+
 
 # ============================================================================
 #  Butterworth filter helpers
@@ -104,6 +116,96 @@ def _remove_outliers_nonuniform(
     """
     mask = _mad_mask(signal_data, threshold)
     return time[~mask], signal_data[~mask]
+
+
+# ============================================================================
+#  Calculation of RRV time metrics
+# ============================================================================
+
+def _rsp_rrv_time(bbi):
+    diff_bbi = np.diff(bbi)
+    out = {}  # Initialize empty dict
+
+    # Mean based
+    out["RMSSD"] = np.sqrt(np.mean(diff_bbi**2))
+
+    out["MeanBB"] = np.nanmean(bbi)
+    out["SDBB"] = np.nanstd(bbi, ddof=1)
+    out["SDSD"] = np.nanstd(diff_bbi, ddof=1)
+
+    out["CVBB"] = out["SDBB"] / out["MeanBB"]
+    out["CVSD"] = out["RMSSD"] / out["MeanBB"]
+
+    # Robust
+    out["MedianBB"] = np.nanmedian(bbi)
+
+    #    # Not useful
+    #    out["MadBB"] = mad(bbi)
+    #    out["MCVBB"] = out["MadBB"] / out["MedianBB"]
+
+    #    # Extreme-based
+    #    nn50 = np.sum(np.abs(diff_rri) > 50)
+    #    nn20 = np.sum(np.abs(diff_rri) > 20)
+    #    out["pNN50"] = nn50 / len(rri) * 100
+    #    out["pNN20"] = nn20 / len(rri) * 100
+    #
+    #    # Geometrical domain
+    #    bar_y, bar_x = np.histogram(rri, bins=range(300, 2000, 8))
+    #    bar_y, bar_x = np.histogram(rri, bins="auto")
+    #    out["TINN"] = np.max(bar_x) - np.min(bar_x)  # Triangular Interpolation of the NN Interval Histogram
+    #    out["HTI"] = len(rri) / np.max(bar_y)  # HRV Triangular Index
+
+    return out
+
+def rsp_rrv_time(troughs=None, sampling_rate=1000):
+    """**Respiratory Rate Variability (RRV) for time only**
+
+    Computes time domain for Respiratory Rate Variability (RRV) analysis.
+
+    Parameters
+    ----------
+    troughs : dict
+        The samples at which the inhalation onsets occur.
+        Dict returned by :func:`rsp_peaks` (Accessible with the key, ``"RSP_Troughs"``).
+        Defaults to ``None``.
+    sampling_rate : int
+        The sampling frequency of the signal (in Hz, i.e., samples/second).
+
+    Returns
+    -------
+    DataFrame
+        DataFrame consisting of the computed RRV metrics
+
+    Examples
+    --------
+    .. ipython:: python
+
+      import neurokit2 as nk
+
+      rsp = nk.rsp_simulate(duration=90, respiratory_rate=15)
+      rsp, info = nk.rsp_process(rsp)
+      rsp_rrv_time(rsp, show=True)
+
+
+    References
+    ----------
+    * Soni, R., & Muniyandi, M. (2019). Breath rate variability: a novel measure to study the
+      meditation effects. International Journal of Yoga, 12(1), 45.
+
+    """
+    # Sanitize input
+    # rsp_rate, troughs = _rsp_rrv_formatinput(rsp_rate, troughs, sampling_rate)
+
+    # Get raw and interpolated R-R intervals
+    bbi = np.diff(troughs) / sampling_rate * 1000
+
+    # Get indices
+    rrv = {}  # Initialize empty dict
+    rrv.update(_rsp_rrv_time(bbi))
+
+    rrv = pd.DataFrame.from_dict(rrv, orient="index").T.add_prefix("RRV_")
+
+    return rrv
 
 
 # ============================================================================
@@ -378,12 +480,20 @@ def extract_rrv_features(
         if len(rsp_info["RSP_Troughs"]) == 0:
             raise Exception("Too few peaks for respiratory rate extraction")
 
-        # Extract RRV features
-        rrv_df = nk.rsp_rrv(
-            rsp_signals["RSP_Rate"],
-            rsp_info["RSP_Troughs"],
-            sampling_rate=int(resp_fs),
-        )
+        # Extract RRV features – use the lightweight rsp_rrv_time when all
+        # requested features are time-domain only; fall back to nk.rsp_rrv
+        # for frequency/non-linear features.
+        if set(requested).issubset(RRV_TIME_FEATURES):
+            rrv_df = rsp_rrv_time(
+                troughs=rsp_info["RSP_Troughs"],
+                sampling_rate=int(resp_fs),
+            )
+        else:
+            rrv_df = nk.rsp_rrv(
+                rsp_signals["RSP_Rate"],
+                rsp_info["RSP_Troughs"],
+                sampling_rate=int(resp_fs),
+            )
     except Exception as exc:
         logger.debug("RRV extraction failed: %s", exc)
         return {f: np.nan for f in requested}

@@ -12,5 +12,6 @@ defaults:
   - data_config: default
   - _self_
 
-output_dir: "results/sleep_stage_classical/"
+features_dir: "/Users/pranavrao/Desktop/CodeScriptsWorkbooks.nosync/WaveHertzSleepEngine.nosync/code/outputs_sleep_staging_classical/features/"
+output_dir: "/Users/pranavrao/Desktop/CodeScriptsWorkbooks.nosync/WaveHertzSleepEngine.nosync/code/outputs_sleep_staging_classical/results/lda/"
 seed: 42
