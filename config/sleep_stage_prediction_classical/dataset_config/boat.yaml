@@ -1,0 +1,36 @@
+# Dataset configuration – column mappings, file list, stage mapping, val split
+# ==============================================================================
+
+# Path to a text file listing one data file per line (CSV / parquet).
+# raw_signal_file_list: ???   # REQUIRED – override from CLI or compose
+raw_signal_file_list: "/Users/pranavrao/Desktop/CodeScriptsWorkbooks.nosync/WaveHertzSleepEngine.nosync/code/data/misc/boat_data/file_list_merged_with_preds.txt"
+
+# Fraction of files randomly held out for validation (0.0 – 1.0).
+val_ratio: 0.5
+
+# -- Column name mappings (raw data file → canonical names) --
+column_names_mappings:
+  date_time: "date_time"
+  acc_x: "x"
+  acc_y: "y"
+  acc_z: "z"
+  ppg: "ppg"
+  sleep_stage_annot: "predicted_label"
+
+# -- Date-time parsing --
+date_time_kwargs: {}
+  # unit: "s"
+
+# -- Sleep-stage mapping --
+sleep_stage_mapping:
+  events_list:
+    - wake
+    - light
+    - deep
+    - rem
+  # Map raw annotation labels to canonical 4-stage names.
+  stage_to_event:
+    wake: wake
+    rem: rem
+    light: light
+    deep: deep
