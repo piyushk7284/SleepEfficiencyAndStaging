@@ -74,6 +74,16 @@ def main(cfg: DictConfig) -> None:
 
     # ---- Process each file ----
     for file_idx, filepath in enumerate(file_paths):
+        parquet_name = _sanitise_filename(filepath) + ".parquet"
+        parquet_path = os.path.join(features_dir, parquet_name)
+
+        if os.path.exists(parquet_path):
+            logger.info(
+                "=== [%d/%d] Skipping %s — parquet already exists at %s ===",
+                file_idx + 1, len(file_paths), filepath, parquet_path,
+            )
+            continue
+
         logger.info(
             "=== [%d/%d] Processing %s ===",
             file_idx + 1, len(file_paths), filepath,
@@ -123,8 +133,6 @@ def main(cfg: DictConfig) -> None:
         df_out = pd.DataFrame(X_night, columns=feature_names)
         df_out["label"] = y_night
 
-        parquet_name = _sanitise_filename(filepath) + ".parquet"
-        parquet_path = os.path.join(features_dir, parquet_name)
         df_out.to_parquet(parquet_path, index=False)
 
         logger.info(

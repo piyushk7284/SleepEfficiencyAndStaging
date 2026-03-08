@@ -126,3 +126,4 @@ lda_config:
   shrinkage: null
   n_components: null
   impute_strategy: "median"
+  impute_max_nan_fraction: 0.2
