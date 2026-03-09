@@ -3,7 +3,8 @@
 
 # Path to a text file listing one data file per line (CSV / parquet).
 # raw_signal_file_list: ???   # REQUIRED – override from CLI or compose
-raw_signal_file_list: "/Users/pranavrao/Desktop/CodeScriptsWorkbooks.nosync/WaveHertzSleepEngine.nosync/code/dream_data_files.txt"
+# raw_signal_file_list: "/Users/pranavrao/Desktop/CodeScriptsWorkbooks.nosync/WaveHertzSleepEngine.nosync/code/dream_data_files.txt"
+raw_signal_file_list: "/Users/pranavrao/Desktop/CodeScriptsWorkbooks.nosync/WaveHertzSleepEngine.nosync/code/data/physionet/dreamt-dataset-for-real-time-sleep-stage-estimation-using-multisensor-wearable-technology-2.1.0/dream_data_files_filtered.txt"
 
 # Fraction of files randomly held out for validation (0.0 – 1.0).
 val_ratio: 0.2

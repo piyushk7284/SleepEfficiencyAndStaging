@@ -1,0 +1,28 @@
+# Dataset configuration for sleep stage prediction
+# ==================================================
+
+# Path to a text file listing one raw-signal file (CSV or Parquet) per line
+# raw_signal_file_list: "/Users/pranavrao/Desktop/CodeScriptsWorkbooks.nosync/WaveHertzSleepEngine.nosync/code/dream_data_files.txt"
+raw_signal_file_list: "//Users/pranavrao/Desktop/CodeScriptsWorkbooks.nosync/WaveHertzSleepEngine.nosync/code/data/physionet/dreamt-dataset-for-real-time-sleep-stage-estimation-using-multisensor-wearable-technology-2.1.0/dream_data_files.txt
+
+column_names_mappings:
+  date_time: "TIMESTAMP"
+  acc_x: "ACC_X"
+  acc_y: "ACC_Y"
+  acc_z: "ACC_Z"
+  ppg: "BVP"
+  # Uncomment if ground-truth annotations are available:
+  sleep_stage_annot: "Sleep_Stage"
+
+# -- Date-time parsing --
+date_time_kwargs:
+  unit: "s"
+
+sleep_stage_mapping:
+  events_list: ["wake", "light", "deep", "rem"]
+  stage_to_event:
+    W: wake
+    R: rem
+    N1: light
+    N2: light
+    N3: deep

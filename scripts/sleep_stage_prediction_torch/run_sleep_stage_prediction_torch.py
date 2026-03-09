@@ -83,17 +83,30 @@ def load_raw_data(filepath: str, dataset_config) -> pd.DataFrame:
     df = df.rename(columns=rename_dict)
 
     # -- type casting --
-    df["date_time"] = pd.to_datetime(df["date_time"])
+    if "date_time_kwargs" in dataset_config:
+        df["date_time"] = pd.to_datetime(df["date_time"], **dataset_config.date_time_kwargs)
+    else:
+        df["date_time"] = pd.to_datetime(df["date_time"])
     for c in ("acc_x", "acc_y", "acc_z", "ppg"):
         df[c] = df[c].astype(np.float32)
 
     # -- map sleep stage annotations --
     if has_annot:
+        stage_mapping = dict(
+            dataset_config.get("sleep_stage_mapping", {}).get(
+                "stage_to_event", {}
+            )
+        )
         events_list = list(
             dataset_config.get("sleep_stage_mapping", {}).get(
                 "events_list", ["wake", "light", "deep", "rem"]
             )
         )
+        if stage_mapping:
+            df["sleep_stage_annot"] = df["sleep_stage_annot"].map(
+                stage_mapping
+            )
+        # Any label not in events_list becomes "other"
         df["sleep_stage_annot"] = df["sleep_stage_annot"].apply(
             lambda v: v if v in events_list else "other"
         )
