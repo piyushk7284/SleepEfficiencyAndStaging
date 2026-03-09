@@ -361,7 +361,6 @@ def compute_whole_night_cache_resp_rate(
     peak_times = peak_indices.astype(np.float64) / sampling_rate
 
     return RespiratoryNightCache(
-        ppg_lp=ppg_lp,
         peak_indices=peak_indices,
         peak_widths_values=widths_values,
         peak_times=peak_times,

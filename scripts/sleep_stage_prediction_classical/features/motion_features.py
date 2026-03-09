@@ -191,8 +191,6 @@ def compute_whole_night_cache_motion(
     zcm_fmpost, tim_fmpost, pim_fmpost = _per_window_counts(fmpost)
 
     return MotionNightCache(
-        fmpre=fmpre,
-        fmpost=fmpost,
         annotation_window_samples=window_samples,
         annotation_window_zcm_fmpre=zcm_fmpre,
         annotation_window_tim_fmpre=tim_fmpre,

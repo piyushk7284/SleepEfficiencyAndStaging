@@ -14,14 +14,10 @@ import pandas as pd
 
 @dataclass
 class MotionNightCache:
-    """Cached whole-night motion signals and per-annotation-window activity counts.
+    """Cached per-annotation-window activity counts for motion features.
 
     Attributes
     ----------
-    fmpre : np.ndarray
-        Whole-night FMPre motion signal (1-D).
-    fmpost : np.ndarray
-        Whole-night FMPost motion signal (1-D).
     annotation_window_samples : int
         Number of samples per annotation window.
     annotation_window_zcm_fmpre : np.ndarray
@@ -38,8 +34,6 @@ class MotionNightCache:
         PIM value for each annotation window (FMPost).
     """
 
-    fmpre: np.ndarray
-    fmpost: np.ndarray
     annotation_window_samples: int
     annotation_window_zcm_fmpre: np.ndarray
     annotation_window_tim_fmpre: np.ndarray
@@ -68,13 +62,10 @@ class HeartRateNightCache:
 
 @dataclass
 class RespiratoryNightCache:
-    """Cached whole-night PPG filtering and peak analysis for respiratory
-    feature extraction.
+    """Cached whole-night PPG peak analysis for respiratory feature extraction.
 
     Attributes
     ----------
-    ppg_lp : np.ndarray
-        Low-pass filtered PPG signal (after high-pass + low-pass).
     peak_indices : np.ndarray
         PPG peak indices (sample positions) in the filtered signal.
     peak_widths_values : np.ndarray
@@ -85,7 +76,6 @@ class RespiratoryNightCache:
         PPG sampling rate in Hz.
     """
 
-    ppg_lp: np.ndarray
     peak_indices: np.ndarray
     peak_widths_values: np.ndarray
     peak_times: np.ndarray
