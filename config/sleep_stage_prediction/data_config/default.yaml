@@ -7,6 +7,7 @@ data_cleaning_and_resampling:
   resampling_frequency: 32        # Hz target after resampling
   resampling_method: "pchip"      # "pchip" or "antialiasing"
   annotation_window: 30           # Used for grouping by the annotations
+  impute_missing_seconds: true    # Used for imputing with nearest seconds strategy
 
 data_processing_config:
   ACC_merge_fft_spec:

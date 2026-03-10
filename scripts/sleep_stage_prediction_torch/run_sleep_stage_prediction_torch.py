@@ -119,6 +119,109 @@ def load_raw_data(filepath: str, dataset_config) -> pd.DataFrame:
 #  2. Cleaning & Resampling
 # ============================================================================
 
+def _impute_missing_seconds(df: pd.DataFrame) -> pd.DataFrame:
+    """Fill seconds that have no samples by copying from the nearest second.
+
+    The function works on ``acc_x``, ``acc_y``, ``acc_z``, and ``ppg`` columns.
+    It determines which whole-second buckets (floor of ``date_time``) are
+    missing from the contiguous expected range.
+
+    A ``scipy.interpolate.interp1d`` (``kind='nearest'``) is fitted with
+    *both* x and y equal to the numeric (Unix-second float) representations of
+    the populated seconds.  Evaluating this function on the full-range array
+    therefore maps every second — in one vectorised call — to its nearest
+    populated second.  The gap-filling loop then reads directly from that
+    precomputed mapping instead of scanning all populated seconds for each gap.
+
+    Parameters
+    ----------
+    df : pd.DataFrame
+        Must contain a ``date_time`` column (pd.Timestamp, nanosecond-
+        precision is fine).
+
+    Returns
+    -------
+    pd.DataFrame
+        Dataset with gap seconds filled, sorted by ``date_time``.
+    """
+    from scipy.interpolate import interp1d  # optional dependency; import locally
+
+    signal_cols = [c for c in ("acc_x", "acc_y", "acc_z", "ppg") if c in df.columns]
+
+    # Floor each row to its second bucket
+    df = df.copy()
+    df["_sec"] = df["date_time"].dt.floor("s")
+
+    populated = sorted(df["_sec"].unique())
+    if len(populated) < 2:
+        df = df.drop(columns=["_sec"])
+        return df
+
+    t_min, t_max = populated[0], populated[-1]
+    full_range = pd.date_range(t_min, t_max, freq="s")
+    populated_set = set(populated)
+    missing = [s for s in full_range if s not in populated_set]
+
+    if not missing:
+        df = df.drop(columns=["_sec"])
+        return df
+
+    logger.info(
+        "Imputing %d missing second(s) out of %d total seconds",
+        len(missing),
+        len(full_range),
+    )
+
+    # -- vectorised nearest-second lookup via interp1d --
+    # Convert populated timestamps and the full range to float (Unix seconds)
+    populated_numeric = np.array([s.timestamp() for s in populated], dtype=np.float64)
+    full_range_numeric = np.array([s.timestamp() for s in full_range], dtype=np.float64)
+
+    # interp1d(x=populated, y=populated, kind='nearest') maps any query second
+    # to the nearest populated second (returned as a float Unix timestamp).
+    fill_func = interp1d(
+        populated_numeric,
+        populated_numeric,
+        kind="nearest",
+        bounds_error=False,
+        fill_value="extrapolate",
+    )
+
+    # One vectorised call → nearest populated second (as float) for every
+    # second in the full range.
+    nearest_sec_for_full_range = fill_func(full_range_numeric)
+
+    # Build reverse mapping float → original pd.Timestamp for clean lookups
+    float_to_populated = {
+        float(num): ts for num, ts in zip(populated_numeric, populated)
+    }
+    # Build index: full_range Timestamp → nearest populated Timestamp
+    full_range_to_nearest = {
+        ts: float_to_populated[float(nearest_sec_for_full_range[i])]
+        for i, ts in enumerate(full_range)
+    }
+
+    # Build a lookup: second → rows DataFrame
+    groups = {sec: grp for sec, grp in df.groupby("_sec")}
+
+    extra_blocks = []
+    for gap_sec in missing:
+        nearest_sec = full_range_to_nearest[gap_sec]
+        donor = groups[nearest_sec].copy()
+
+        # Shift timestamps so sub-second offsets are preserved but the second
+        # bucket becomes gap_sec
+        offset = gap_sec - nearest_sec
+        donor["date_time"] = donor["date_time"] + offset
+        donor["_sec"] = gap_sec
+        extra_blocks.append(donor)
+
+    df = pd.concat([df] + extra_blocks, ignore_index=True)
+    df = df.sort_values("date_time").reset_index(drop=True)
+    df = df.drop(columns=["_sec"])
+    return df
+
+
 def clean_and_resample(df: pd.DataFrame, cleaning_config):
     """Drop initial 'other' rows, group annotations, and resample the raw signals.
 
@@ -131,6 +234,11 @@ def clean_and_resample(df: pd.DataFrame, cleaning_config):
         Must contain resampling settings.  Optional keys:
         - ``drop_initial_other`` (bool)
         - ``annotation_window`` (int, seconds, default 30)
+        - ``impute_missing_seconds`` (bool, default False) – when True,
+          whole seconds that contain no samples are filled by copying the
+          rows from the temporally-nearest populated second (nearest-second
+          imputation), applied to acc_x, acc_y, acc_z and ppg before
+          resampling.
 
     Returns
     -------
@@ -150,6 +258,10 @@ def clean_and_resample(df: pd.DataFrame, cleaning_config):
             n_dropped = first_valid[0]
             df = df.iloc[first_valid[0]:].reset_index(drop=True)
             logger.info("Dropped %d initial 'other' rows", n_dropped)
+
+    # --- impute missing seconds (nearest-neighbour, pre-resample) ---
+    if cleaning_config.get("impute_missing_seconds", False):
+        df = _impute_missing_seconds(df)
 
     # --- group sleep-stage annotations into fixed-length windows ---
     grouped_sleep_stages = None
