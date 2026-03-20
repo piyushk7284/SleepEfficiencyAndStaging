@@ -7,10 +7,12 @@ import pandas as pd
 
 # h:- signed , H: unsigned
 ACC_UNPACK_TYPE = "<I3h"   # timestamp, ax, ay, az
-PPG_UNPACK_TYPE = "<I2H"   # timestamp, ppg value, IR
+# PPG_UNPACK_TYPE = "<I2H"   # timestamp, ppg value, IR
+PPG_UNPACK_TYPE = "<Ii"   # timestamp, ppg value, IR
 
 ACC_COLUMNS = ["time", "x", "y", "z"]
-PPG_COLUMNS = ["time", "ppg", "Ir"]
+# PPG_COLUMNS = ["time", "ppg", "Ir"]
+PPG_COLUMNS = ["time", "ppg"]
 
 
 # Parser Utility
