@@ -74,8 +74,8 @@ Use sampling rates and signal scaling appropriate to the source recordings. The 
 Run the commands below from the repository root. Python 3.10 or newer is needed for the current Python syntax. The C component requires a C11 compiler, `make`, and the standard math library.
 
 ```bash
-git clone https://github.com/piyushk7284/SleepEfficiencyAndStagingPython.git
-cd SleepEfficiencyAndStagingPython
+git clone https://github.com/piyushk7284/SleepEfficiencyAndStaging.git
+cd SleepEfficiencyAndStaging
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
